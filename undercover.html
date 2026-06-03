@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Undercover</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Courier+Prime:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131c;
+    --card: #1c1c2e;
+    --accent: #e8c547;
+    --accent2: #c43b3b;
+    --text: #e8e4d9;
+    --muted: #6b6b80;
+    --border: #2a2a3e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Courier Prime', monospace;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at 20% 20%, rgba(232,197,71,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 80%, rgba(196,59,59,0.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 480px;
+    padding: 24px 20px;
+  }
+
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 3rem;
+    font-weight: 900;
+    letter-spacing: -2px;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  h1 span { color: var(--accent); }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.75rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 32px;
+  }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* SETUP */
+  .players-grid {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .player-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 12px 16px;
+    border-radius: 4px;
+  }
+
+  .player-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--accent);
+    width: 24px;
+    flex-shrink: 0;
+  }
+
+  .player-row input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: 'Courier Prime', monospace;
+    font-size: 0.9rem;
+    outline: none;
+  }
+
+  .player-row input::placeholder { color: var(--muted); }
+
+  /* ROLE CARDS */
+  .role-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 32px 24px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .role-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent);
+  }
+
+  .role-card.undercover::before { background: var(--accent2); }
+  .role-card.mrwhite::before { background: #888; }
+
+  .whose-turn {
+    font-size: 0.7rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .player-name-big {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 32px;
+  }
+
+  .word-reveal {
+    display: none;
+  }
+
+  .word-reveal.visible {
+    display: block;
+    animation: fadeIn 0.4s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .role-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    font-size: 0.65rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    border-radius: 2px;
+    margin-bottom: 16px;
+    border: 1px solid currentColor;
+  }
+
+  .badge-civil { color: var(--accent); }
+  .badge-undercover { color: var(--accent2); }
+  .badge-white { color: #888; }
+
+  .the-word {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.8rem;
+    font-weight: 900;
+    letter-spacing: -1px;
+    margin: 12px 0 8px;
+    line-height: 1;
+  }
+
+  .word-hint {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+
+  .mystery-box {
+    font-size: 3rem;
+    margin: 12px 0;
+    filter: blur(2px);
+  }
+
+  /* BUTTONS */
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    font-family: 'Courier Prime', monospace;
+    font-size: 0.85rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.15s;
+    font-weight: 700;
+  }
+
+  .btn:hover {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  .btn.secondary {
+    border-color: var(--border);
+    color: var(--muted);
+    margin-top: 10px;
+  }
+
+  .btn.secondary:hover {
+    border-color: var(--muted);
+    background: transparent;
+    color: var(--text);
+  }
+
+  .btn.danger {
+    border-color: var(--accent2);
+    color: var(--accent2);
+    margin-top: 10px;
+  }
+
+  .btn.danger:hover {
+    background: var(--accent2);
+    color: white;
+  }
+
+  .reveal-btn {
+    margin-bottom: 16px;
+    border-color: var(--muted);
+    color: var(--muted);
+  }
+
+  .reveal-btn:hover {
+    border-color: var(--text);
+    background: transparent;
+    color: var(--text);
+  }
+
+  /* VOTE SCREEN */
+  .section-label {
+    font-size: 0.65rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .vote-list {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .vote-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .vote-item:hover, .vote-item.selected {
+    border-color: var(--accent2);
+    background: rgba(196,59,59,0.08);
+  }
+
+  .vote-item .vname {
+    font-size: 0.95rem;
+  }
+
+  .vote-item .vcheck {
+    font-size: 1.2rem;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .vote-item.selected .vcheck { opacity: 1; }
+
+  /* RESULT */
+  .result-icon {
+    font-size: 4rem;
+    margin: 16px 0;
+    display: block;
+    text-align: center;
+  }
+
+  .result-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 900;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+
+  .result-sub {
+    color: var(--muted);
+    text-align: center;
+    font-size: 0.85rem;
+    margin-bottom: 24px;
+  }
+
+  .roles-reveal {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    margin-bottom: 24px;
+  }
+
+  .role-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.85rem;
+  }
+
+  .role-line:last-child { border-bottom: none; }
+  .role-line .rname { font-weight: 700; }
+  .role-line .rtag { font-size: 0.7rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+
+  .words-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    margin-bottom: 24px;
+    text-align: center;
+  }
+
+  .words-box .wlabel { font-size: 0.65rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+  .words-box .wword { font-family: 'Playfair Display', serif; font-size: 1.4rem; font-weight: 700; }
+
+  .progress-dots {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    margin-bottom: 28px;
+  }
+
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background 0.3s;
+  }
+
+  .dot.done { background: var(--accent); }
+  .dot.current { background: var(--muted); }
+
+  /* MRWHITE GUESS */
+  .guess-input {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    padding: 16px;
+    border-radius: 4px;
+    outline: none;
+    text-align: center;
+    margin: 16px 0 24px;
+    transition: border-color 0.2s;
+  }
+
+  .guess-input:focus { border-color: var(--accent); }
+
+  .theme-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .theme-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Courier Prime', monospace;
+    font-size: 0.8rem;
+    padding: 12px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .theme-btn:hover { border-color: var(--muted); }
+  .theme-btn.selected { border-color: var(--accent); color: var(--accent); }
+  .theme-btn .t-emoji { font-size: 1.1rem; }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+  .divider-text {
+    text-align: center;
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin: 20px 0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- SETUP SCREEN -->
+  <div class="screen active" id="screen-setup">
+    <h1>Under<span>cover</span></h1>
+    <p class="subtitle">Jeu d'infiltration — 3 joueurs</p>
+
+    <p class="section-label">Noms des joueurs</p>
+    <div class="players-grid">
+      <div class="player-row"><span class="player-num">1</span><input type="text" id="p1" placeholder="Joueur 1" maxlength="16" /></div>
+      <div class="player-row"><span class="player-num">2</span><input type="text" id="p2" placeholder="Joueur 2" maxlength="16" /></div>
+      <div class="player-row"><span class="player-num">3</span><input type="text" id="p3" placeholder="Joueur 3" maxlength="16" /></div>
+    </div>
+
+    <button class="btn" style="margin-top:24px" onclick="startGame()">Commencer la partie</button>
+  </div>
+
+  <!-- ROLE DISTRIBUTION SCREEN -->
+  <div class="screen" id="screen-role">
+    <h1>Under<span>cover</span></h1>
+    <p class="subtitle">Distribution des rôles</p>
+
+    <div class="progress-dots" id="progress-dots"></div>
+
+    <div class="role-card" id="role-card">
+      <p class="whose-turn" id="whose-turn">Tour de</p>
+      <p class="player-name-big" id="role-player-name">—</p>
+
+      <button class="btn reveal-btn" onclick="revealWord()">👁 Voir mon mot</button>
+
+      <div class="word-reveal" id="word-reveal">
+        <div id="role-badge-wrap"></div>
+        <div class="the-word" id="the-word">—</div>
+        <p class="word-hint" id="word-hint">Souviens-toi bien de ce mot.</p>
+        <button class="btn" onclick="nextPlayer()">Suivant →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ORDER SCREEN -->
+  <div class="screen" id="screen-order">
+    <h1>Under<span>cover</span></h1>
+    <p class="subtitle">Ordre de jeu</p>
+
+    <p class="section-label">Donnez un indice dans cet ordre</p>
+    <div class="vote-list" id="order-list"></div>
+
+    <button class="btn" onclick="showVoteScreen()">Passer au vote →</button>
+    <button class="btn secondary" onclick="showPeekModal()">👁 Revoir mon mot</button>
+  </div>
+
+  <!-- VOTE SCREEN -->
+  <div class="screen" id="screen-vote">
+    <h1>Under<span>cover</span></h1>
+    <p class="subtitle">Phase de vote</p>
+
+    <p class="section-label">Qui est l'imposteur ?</p>
+    <div class="vote-list" id="vote-list"></div>
+
+    <button class="btn" onclick="confirmVote()">Éliminer ce joueur</button>
+    <button class="btn secondary" onclick="showPeekModal()">👁 Revoir mon mot</button>
+    <button class="btn secondary" onclick="goSetup()">↩ Nouvelle partie</button>
+  </div>
+
+  <!-- ELIMINATION REVEAL SCREEN -->
+  <div class="screen" id="screen-elim">
+    <h1>Under<span>cover</span></h1>
+    <p class="subtitle">Elimination</p>
+
+    <div class="role-card" id="elim-card">
+      <p class="whose-turn">Eliminé</p>
+      <p class="player-name-big" id="elim-name">—</p>
+      <div id="elim-badge" style="margin-bottom:12px"></div>
+      <div class="the-word" id="elim-word" style="font-size:2rem">—</div>
+      <p class="word-hint" id="elim-hint" style="margin-bottom:24px"></p>
+      <button class="btn" id="elim-next-btn">Continuer →</button>
+    </div>
+  </div>
+
+  <!-- PEEK MODAL -->
+  <div id="peek-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:100; align-items:center; justify-content:center;">
+    <div style="width:calc(100% - 48px); max-width:400px; background:var(--card); border:1px solid var(--border); border-radius:6px; padding:24px; text-align:center; position:relative;">
+      <p id="peek-choosing" class="section-label" style="margin-bottom:16px">Qui veut voir son mot ?</p>
+      <div id="peek-player-btns" style="display:grid; gap:8px; margin-bottom:16px;"></div>
+      <div id="peek-word-area" style="display:none;">
+        <p id="peek-name" style="font-family:'Playfair Display',serif; font-size:1.4rem; font-weight:700; margin-bottom:16px;">—</p>
+        <div id="peek-word" style="font-family:'Playfair Display',serif; font-size:2.4rem; font-weight:900; color:var(--accent); margin-bottom:20px;">—</div>
+        <button class="btn secondary" onclick="closePeekModal()" style="margin-top:0">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MR WHITE GUESS SCREEN -->
+  <div class="screen" id="screen-mrwhite">
+    <h1>Under<span>cover</span></h1>
+    <p class="subtitle">Mr. White a été éliminé !</p>
+
+    <div class="role-card mrwhite">
+      <p class="whose-turn">Dernière chance</p>
+      <p class="player-name-big" id="mrwhite-name">—</p>
+      <p style="color:var(--muted); font-size:0.85rem; margin-bottom: 16px;">Devine le mot des Civils pour gagner.</p>
+      <input class="guess-input" id="mrwhite-guess" placeholder="Ton mot…" maxlength="30" />
+      <button class="btn danger" onclick="checkMrWhite()">Je tente ma chance</button>
+    </div>
+  </div>
+
+  <!-- RESULT SCREEN -->
+  <div class="screen" id="screen-result">
+    <h1>Under<span>cover</span></h1>
+    <p class="subtitle">Fin de la partie</p>
+
+    <span class="result-icon" id="result-icon">🎭</span>
+    <p class="result-title" id="result-title">—</p>
+    <p class="result-sub" id="result-sub">—</p>
+
+    <div class="words-box">
+      <p class="wlabel">Mot des Civils</p>
+      <p class="wword" id="reveal-civil-word">—</p>
+      <hr>
+      <p class="wlabel" style="margin-top:8px">Mot Undercover</p>
+      <p class="wword" id="reveal-uc-word">—</p>
+    </div>
+
+    <div class="roles-reveal" id="roles-reveal"></div>
+
+    <button class="btn" onclick="goSetup()">Rejouer</button>
+  </div>
+
+</div>
+
+<script>
+// ============ WORD PAIRS ============
+// Chaque paire partage un lien commun fort mais les mots restent bien distincts
+const wordPairs = [
+  ["Cendrillon", "Blanche Neige"],
+  ["Tour de France", "Giro d Italia"],
+  ["Djokovic", "Federer"],
+  ["Marseille", "Nice"],
+  ["Harley Davidson", "Indian"],
+  ["Hermione", "Katniss"],
+  ["Ligue 1", "Premier League"],
+  ["Michelangelo", "Raphael"],
+  ["Google Maps", "Waze"],
+  ["Napoléon", "Alexandre le Grand"],
+  ["Nantes", "Bordeaux"],
+  ["Daft Punk", "Kraftwerk"],
+  ["Versace", "Gucci"],
+  ["Agatha Christie", "Arthur Conan Doyle"],
+  ["Las Vegas", "Monaco"],
+  ["Tyson", "Ali"],
+  ["Simba", "Bambi"],
+  ["PSG", "OM"],
+  ["Renault", "Peugeot"],
+  ["Monet", "Renoir"],
+  ["Tour Eiffel", "Big Ben"],
+  ["Kylian Mbappe", "Erling Haaland"],
+  ["Amazon Prime", "Netflix"],
+  ["Tintin", "Spirou"],
+  ["Tchaikovsky", "Vivaldi"],
+  ["Robespierre", "Danton"],
+  ["Lisbonne", "Madrid"],
+  ["Red Bull", "Monster"],
+  ["Puma", "Reebok"],
+  ["Wolverine", "Deadpool"],
+  ["Ryanair", "EasyJet"],
+  ["Stromae", "Soprano"],
+  ["Chartres", "Reims"],
+  ["Jeanne d Arc", "Elisabeth I"],
+  ["Playboy", "GQ"],
+  ["Lebron", "Curry"],
+  ["Airbnb", "Booking"],
+  ["Tarzan", "Mowgli"],
+  ["Montpellier", "Nimes"],
+  ["Soprano", "Jul"],
+  ["Decathlon", "Go Sport"],
+  ["Thor", "Loki"],
+  ["Avignon", "Aix en Provence"],
+  ["Elon Musk", "Jeff Bezos"],
+  ["Chanel N5", "J adore Dior"],
+  ["Obelix", "Panoramix"],
+  ["Twitch", "YouTube Gaming"],
+  ["Roissy", "Orly"],
+  ["Stephen Curry", "Kyrie Irving"],
+  ["Ibrahimovic", "Cantona"],
+];
+
+// ============ STATE ============
+let players = [];
+let roles = [];
+let words = {};
+let civilWord = '';
+let ucWord = '';
+let mrwhiteIndex = -1;
+let undercoverIndex = -1;
+let currentPlayerIndex = 0;
+let selectedVote = -1;
+let eliminated = [];
+
+// ============ SETUP ============
+function startGame() {
+  players = [];
+  for (let i = 1; i <= 3; i++) {
+    const val = document.getElementById('p' + i).value.trim();
+    players.push(val || 'Joueur ' + i);
+  }
+  eliminated = [];
+  assignRoles();
+  showRoleScreen();
+}
+
+function randInt(n) {
+  // Use two independent crypto values XORed for extra entropy
+  const arr = new Uint32Array(2);
+  crypto.getRandomValues(arr);
+  const combined = (arr[0] ^ (arr[1] << 1)) >>> 0;
+  return Math.floor((combined / 0x100000000) * n);
+}
+
+function assignRoles() {
+  const pair = wordPairs[randInt(wordPairs.length)];
+  civilWord = pair[0];
+  ucWord = pair[1];
+
+  // 3 players: 1 undercover, 2 civils
+  const n = players.length;
+  roles = Array(n).fill('civil');
+  words = {};
+  mrwhiteIndex = -1;
+
+  const ucIdx = randInt(n);
+  roles[ucIdx] = 'undercover';
+  words[ucIdx] = ucWord;
+
+  for (let i = 0; i < n; i++) {
+    if (roles[i] === 'civil') words[i] = civilWord;
+  }
+
+  currentPlayerIndex = 0;
+}
+
+// ============ ROLE SCREEN ============
+function showRoleScreen() {
+  show('screen-role');
+  updateProgress();
+  showCurrentPlayer();
+}
+
+function updateProgress() {
+  const dots = document.getElementById('progress-dots');
+  dots.innerHTML = '';
+  for (let i = 0; i < players.length; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < currentPlayerIndex ? ' done' : i === currentPlayerIndex ? ' current' : '');
+    dots.appendChild(d);
+  }
+}
+
+function showCurrentPlayer() {
+  const card = document.getElementById('role-card');
+  card.className = 'role-card';
+  document.getElementById('whose-turn').textContent = 'Tour de';
+  document.getElementById('role-player-name').textContent = players[currentPlayerIndex];
+  document.getElementById('word-reveal').classList.remove('visible');
+  updateProgress();
+}
+
+function revealWord() {
+  const idx = currentPlayerIndex;
+  const role = roles[idx];
+
+  document.getElementById('role-card').className = 'role-card';
+  document.getElementById('role-badge-wrap').innerHTML = '';
+  document.getElementById('the-word').textContent = role === 'mrwhite' ? '?' : words[idx];
+  document.getElementById('word-hint').textContent = role === 'mrwhite'
+    ? "Tu n'as pas de mot. Bluff et devine !"
+    : "Souviens-toi bien de ce mot.";
+  document.getElementById('word-reveal').classList.add('visible');
+}
+
+function nextPlayer() {
+  currentPlayerIndex++;
+  if (currentPlayerIndex >= players.length) {
+    showOrderScreen();
+  } else {
+    showCurrentPlayer();
+  }
+}
+
+function showOrderScreen() {
+  show('screen-order');
+
+  const remaining = players.map((_, i) => i).filter(i => !eliminated.includes(i));
+  for (let i = remaining.length - 1; i > 0; i--) {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    const j = Math.floor((arr[0] / 0x100000000) * (i + 1));
+    [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+  }
+
+  const list = document.getElementById('order-list');
+  list.innerHTML = '';
+  remaining.forEach((playerIdx, rank) => {
+    const item = document.createElement('div');
+    item.className = 'vote-item';
+    item.style.cursor = 'default';
+    item.innerHTML = `<span class="vname"><span style="color:var(--accent);font-family:'Playfair Display',serif;font-weight:700;margin-right:12px">${rank + 1}.</span>${players[playerIdx]}</span>`;
+    list.appendChild(item);
+  });
+}
+
+// ============ VOTE SCREEN ============
+function showVoteScreen() {
+  show('screen-vote');
+  selectedVote = -1;
+  const list = document.getElementById('vote-list');
+  list.innerHTML = '';
+  players.forEach((name, i) => {
+    if (eliminated.includes(i)) return;
+    const item = document.createElement('div');
+    item.className = 'vote-item';
+    item.dataset.idx = i;
+    item.innerHTML = `<span class="vname">${name}</span><span class="vcheck">✕</span>`;
+    item.onclick = () => selectVote(i);
+    list.appendChild(item);
+  });
+}
+
+function selectVote(idx) {
+  selectedVote = idx;
+  document.querySelectorAll('.vote-item').forEach(el => {
+    el.classList.toggle('selected', parseInt(el.dataset.idx) === idx);
+  });
+}
+
+function confirmVote() {
+  if (selectedVote === -1) return;
+  const idx = selectedVote;
+  const role = roles[idx];
+
+  // Show elimination reveal
+  const card = document.getElementById('elim-card');
+  card.className = 'role-card' + (role === 'undercover' ? ' undercover' : role === 'mrwhite' ? ' mrwhite' : '');
+  document.getElementById('elim-name').textContent = players[idx];
+
+  let badgeHtml = '';
+  let wordText = '';
+  let hintText = '';
+  if (role === 'civil') {
+    badgeHtml = '<span class="role-badge badge-civil">◆ Civil</span>';
+    wordText = words[idx];
+    hintText = 'Innocent...';
+  } else if (role === 'undercover') {
+    badgeHtml = '<span class="role-badge badge-undercover">⚠ Undercover</span>';
+    wordText = words[idx];
+    hintText = 'Un imposteur elimine !';
+  } else {
+    badgeHtml = '<span class="role-badge badge-white">○ Mr. White</span>';
+    wordText = '?';
+    hintText = 'Il va pouvoir tenter sa chance...';
+  }
+  document.getElementById('elim-badge').innerHTML = badgeHtml;
+  document.getElementById('elim-word').textContent = wordText;
+  document.getElementById('elim-hint').textContent = hintText;
+
+  eliminated.push(idx);
+
+  const nextBtn = document.getElementById('elim-next-btn');
+  if (role === 'mrwhite') {
+    nextBtn.textContent = 'Deviner le mot →';
+    nextBtn.onclick = () => {
+      document.getElementById('mrwhite-name').textContent = players[idx];
+      document.getElementById('mrwhite-guess').value = '';
+      show('screen-mrwhite');
+    };
+  } else {
+    nextBtn.textContent = 'Continuer →';
+    nextBtn.onclick = () => checkWinCondition();
+  }
+
+  show('screen-elim');
+}
+
+function checkWinCondition() {
+  const remaining = players.map((_, i) => i).filter(i => !eliminated.includes(i));
+  const remainingUC = remaining.filter(i => roles[i] === 'undercover');
+  const remainingCivil = remaining.filter(i => roles[i] === 'civil');
+
+  if (remainingUC.length === 0) {
+    showResultScreen('🎉', 'Les Civils gagnent !', 'Tous les imposteurs ont ete elimines.', 'civil');
+  } else if (remainingUC.length >= remainingCivil.length) {
+    showResultScreen('😈', 'Les Undercovers gagnent !', 'Ils sont en majorite.', 'undercover');
+  } else {
+    showOrderScreen();
+  }
+}
+
+// ============ MR WHITE ============
+function checkMrWhite() {
+  const guess = document.getElementById('mrwhite-guess').value.trim().toLowerCase();
+  if (guess === civilWord.toLowerCase()) {
+    showResultScreen('🃏', 'Mr. White gagne !', `Il a devine le mot civil : "${civilWord}"`, 'mrwhite');
+  } else {
+    checkWinCondition();
+  }
+}
+
+// ============ RESULT ============
+function showResultScreen(icon, title, sub, winner) {
+  show('screen-result');
+  document.getElementById('result-icon').textContent = icon;
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-sub').textContent = sub;
+  document.getElementById('reveal-civil-word').textContent = civilWord;
+  document.getElementById('reveal-uc-word').textContent = ucWord;
+
+  const rolesReveal = document.getElementById('roles-reveal');
+  rolesReveal.innerHTML = '<p class="section-label" style="margin-bottom:8px">Roles de chacun</p>';
+  players.forEach((name, i) => {
+    const line = document.createElement('div');
+    line.className = 'role-line';
+    const roleLabel = roles[i] === 'undercover' ? 'Undercover' : roles[i] === 'mrwhite' ? 'Mr. White' : 'Civil';
+    const wasElim = eliminated.includes(i) ? ' (elimine)' : '';
+    line.innerHTML = `<span class="rname">${name}${wasElim}</span><span class="rtag">${roleLabel} · ${words[i]}</span>`;
+    rolesReveal.appendChild(line);
+  });
+}
+
+// ============ NAV ============
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function goSetup() {
+  currentPlayerIndex = 0;
+  show('screen-setup');
+}
+
+// ============ PEEK MODAL ============
+function showPeekModal() {
+  const overlay = document.getElementById('peek-overlay');
+  const btns = document.getElementById('peek-player-btns');
+  overlay.style.display = 'flex';
+  document.getElementById('peek-word-area').style.display = 'none';
+  document.getElementById('peek-choosing').style.display = 'block';
+  btns.style.display = 'grid';
+  btns.innerHTML = '';
+  players.forEach((name, i) => {
+    if (eliminated.includes(i)) return;
+    const btn = document.createElement('button');
+    btn.className = 'btn secondary';
+    btn.style.marginTop = '0';
+    btn.textContent = name;
+    btn.onclick = () => showPeekWord(i);
+    btns.appendChild(btn);
+  });
+}
+
+function showPeekWord(idx) {
+  document.getElementById('peek-choosing').style.display = 'none';
+  document.getElementById('peek-player-btns').style.display = 'none';
+  document.getElementById('peek-word-area').style.display = 'block';
+  document.getElementById('peek-name').textContent = players[idx];
+  document.getElementById('peek-word').textContent = words[idx];
+}
+
+function closePeekModal() {
+  document.getElementById('peek-overlay').style.display = 'none';
+}
+</script>
+</body>
+</html>
